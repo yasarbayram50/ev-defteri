@@ -1,0 +1,38 @@
+name: Ev Defteri bildirim
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'   # her 10 dakikada bir (GitHub bazen birkaç dakika geciktirir)
+  workflow_dispatch:          # Actions sekmesinden elle çalıştırmak için
+
+permissions:
+  contents: write             # yalnızca 50 günde bir "canlı tut" kaydı için
+
+concurrency:
+  group: bildirim
+  cancel-in-progress: false
+
+jobs:
+  gonder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: node gonder.js
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
+      # GitHub, 60 gün hiç değişmeyen depoda zamanlı görevleri kapatır; 50 günde bir boş kayıt atar
+      - name: Canlı tut
+        run: |
+          son=$(git log -1 --format=%ct)
+          if [ $(( $(date +%s) - son )) -gt $(( 50 * 86400 )) ]; then
+            git config user.name "ev-defteri-bot"
+            git config user.email "ev-defteri-bot@users.noreply.github.com"
+            git commit --allow-empty -m "canlı tut"
+            git push
+          fi
